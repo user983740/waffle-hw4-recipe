@@ -3,29 +3,17 @@ import {Link} from 'react-router-dom';
 
 const Card = ({recipe}: {recipe: Recipe}) => {
   let color = '';
-  if (recipe.difficulty === 'Easy') {
-    color = 'blue';
-  } else if (recipe.difficulty === 'Medium') {
-    color = 'orange';
-  } else {
-    color = 'red';
-  }
+  if (recipe.difficulty === 'Easy') color = 'blue';
+  else if (recipe.difficulty === 'Medium') color = 'orange';
+  else color = 'red';
+
   return (
     <Link
       to={`/recipe/${recipe.name}`}
       state={{recipe}}
-      style={{
-        textDecoration: 'none',
-        color: 'inherit',
-        display: 'block',
-      }}
+      style={{textDecoration: 'none', color: 'inherit', display: 'block'}}
     >
-      <div
-        style={{
-          border: '1px solid #ddd',
-          borderRadius: 8,
-        }}
-      >
+      <div style={{border: '1px solid #ddd', borderRadius: 8}}>
         <img
           src={recipe.image}
           alt={recipe.name}
@@ -41,9 +29,7 @@ const Card = ({recipe}: {recipe: Recipe}) => {
           <span style={{textAlign: 'left', fontWeight: 'bold'}}>
             {recipe.name}
           </span>
-          <span style={{textAlign: 'right', color: color}}>
-            {recipe.difficulty}
-          </span>
+          <span style={{textAlign: 'right', color}}>{recipe.difficulty}</span>
         </p>
         <ul style={{listStyleType: 'none', padding: '0 8px 8px 8px'}}>
           {recipe.tags.map((tag) => (
@@ -54,7 +40,7 @@ const Card = ({recipe}: {recipe: Recipe}) => {
                 margin: '4px 8px',
                 padding: '4px 8px',
                 border: '1px solid #ddd',
-                borderRadius: '4px',
+                borderRadius: 4,
               }}
             >
               {tag}
@@ -66,6 +52,7 @@ const Card = ({recipe}: {recipe: Recipe}) => {
   );
 };
 
+/* ───────── 타입 ───────── */
 type Recipe = {
   id: number;
   name: string;
@@ -92,96 +79,180 @@ type RecipeResponse = {
   limit: number;
 };
 
+type PaginationProps = {
+  total: number; // 전체 아이템 수 (50)
+  page: number; // 현재 페이지(1부터 시작)
+  perPage: number; // 페이지당 아이템 수(6)
+  visibleCount?: number; // 한 번에 보여 줄 페이지 버튼 수(기본 5)
+  onChange: (page: number) => void; // 페이지 변경 콜백
+};
+
+function Pagination({
+  total,
+  page,
+  perPage,
+  visibleCount = 5,
+  onChange,
+}: PaginationProps) {
+  const totalPages = Math.ceil(total / perPage); // 50/6 => 9
+  if (totalPages <= 1) return null;
+
+  // 현재 페이지가 속한 "묶음" (0-base)
+  const groupIndex = Math.floor((page - 1) / visibleCount);
+  const start = groupIndex * visibleCount + 1; // 묶음 시작 페이지
+  const end = Math.min(start + visibleCount - 1, totalPages); // 묶음 끝 페이지
+
+  const goGroupPrev = () => onChange(Math.max(1, start - 1));
+  const goGroupNext = () => onChange(Math.min(totalPages, end + 1));
+
+  const isFirstGroup = start === 1;
+  const isLastGroup = end === totalPages;
+
+  return (
+    <div style={{display: 'flex', gap: 8, alignItems: 'center'}}>
+      <button
+        onClick={goGroupPrev}
+        disabled={isFirstGroup}
+        style={{
+          padding: '6px 10px',
+          borderRadius: 6,
+          border: '1px solid #ddd',
+          background: isFirstGroup ? '#f5f5f5' : 'white',
+          cursor: isFirstGroup ? 'not-allowed' : 'pointer',
+        }}
+      >
+        이전
+      </button>
+
+      {Array.from({length: end - start + 1}, (_, i) => start + i).map((p) => {
+        const active = p === page;
+        return (
+          <button
+            key={p}
+            onClick={() => onChange(p)}
+            style={{
+              padding: '6px 10px',
+              borderRadius: 6,
+              border: active ? '1px solid #333' : '1px solid #ddd',
+              background: active ? '#333' : 'white',
+              color: active ? 'white' : 'black',
+              fontWeight: active ? 700 : 400,
+              cursor: 'pointer',
+              minWidth: 36,
+            }}
+          >
+            {p}
+          </button>
+        );
+      })}
+
+      <button
+        onClick={goGroupNext}
+        disabled={isLastGroup}
+        style={{
+          padding: '6px 10px',
+          borderRadius: 6,
+          border: '1px solid #ddd',
+          background: isLastGroup ? '#f5f5f5' : 'white',
+          cursor: isLastGroup ? 'not-allowed' : 'pointer',
+        }}
+      >
+        다음
+      </button>
+    </div>
+  );
+}
+
 function App() {
+  const PER_PAGE = 6; // 한 페이지에 6개(3×2)
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [num_of_recipes, setNum_of_recipes] = useState<number>(0);
+  const [total, setTotal] = useState<number>(0); // 전체 개수(50)
+  const [page, setPage] = useState<number>(1); // 현재 페이지(1-base)
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     let ignore = false;
-    fetch('https://dummyjson.com/recipes?limit=10&skip=0')
+    setLoading(true);
+
+    const skip = (page - 1) * PER_PAGE; // 0, 6, 12, ...
+    fetch(`https://dummyjson.com/recipes?limit=${PER_PAGE}&skip=${skip}`)
       .then((res) => res.json())
       .then((data: RecipeResponse) => {
         if (!ignore) {
-          setRecipes(data.recipes);
-          setNum_of_recipes(data.total);
+          setRecipes(data.recipes); // 현재 페이지의 6개(마지막은 2개)
+          setTotal(data.total); // 서버가 주는 전체 개수(50)
           setLoading(false);
         }
+      })
+      .catch(() => {
+        if (!ignore) setLoading(false);
       });
+
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [page]);
 
   if (loading) {
-    return (
-      <div
-        style={{
-          textAlign: 'center',
-        }}
-      >
-        Loading...
-      </div>
-    );
-  } else {
-    return (
-      <div>
+    return <div style={{textAlign: 'center'}}>Loading...</div>;
+  }
+
+  return (
+    <div>
+      <Link to='/' style={{textDecoration: 'none', color: 'inherit'}}>
         <div>
           <p
             style={{
-              fontSize: '20px',
+              fontSize: 20,
               fontWeight: 'bold',
               textAlign: 'center',
-              marginTop: '15px',
+              marginTop: 15,
             }}
           >
             천개의 레시피
           </p>
           <hr />
         </div>
+      </Link>
 
+      <div
+        style={{display: 'flex', justifyContent: 'center', margin: '5vh 10vw'}}
+      >
         <div
           style={{
             display: 'flex',
-            justifyContent: 'center',
-            margin: '5vh 10vw',
+            flexDirection: 'column',
+            gap: 16,
+            width: 'fit-content',
+            height: 'fit-content',
+            boxSizing: 'border-box',
           }}
         >
           <div
             style={{
-              display: 'flex',
-              flexDirection: 'column',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
               gap: 16,
-              width: 'fit-content',
-              height: 'fit-content',
-              boxSizing: 'border-box',
             }}
           >
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '16px',
-              }}
-            >
-              {recipes.map((recipe) => (
-                <Card key={recipe.id} recipe={recipe} />
-              ))}
-            </div>
+            {recipes.map((recipe) => (
+              <Card key={recipe.id} recipe={recipe} />
+            ))}
+          </div>
 
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-              }}
-            >
-              <button>버튼</button>
-            </div>
+          <div style={{display: 'flex', justifyContent: 'center'}}>
+            <Pagination
+              total={total}
+              page={page}
+              perPage={PER_PAGE}
+              visibleCount={5}
+              onChange={(p) => setPage(p)} // 페이지 변경
+            />
           </div>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
 }
 
 export default App;

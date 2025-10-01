@@ -65,19 +65,21 @@ const Detail = () => {
 
   return (
     <div>
-      <div>
-        <p
-          style={{
-            fontSize: '20px',
-            fontWeight: 'bold',
-            textAlign: 'center',
-            marginTop: '15px',
-          }}
-        >
-          천개의 레시피
-        </p>
-        <hr />
-      </div>
+      <Link to='/' style={{textDecoration: 'none', color: 'inherit'}}>
+        <div>
+          <p
+            style={{
+              fontSize: '20px',
+              fontWeight: 'bold',
+              textAlign: 'center',
+              marginTop: '15px',
+            }}
+          >
+            천개의 레시피
+          </p>
+          <hr />
+        </div>
+      </Link>
 
       <div>
         <div
